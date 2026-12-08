@@ -51,9 +51,16 @@ jobs:
           stop_all() { gh workflow disable oci-retry --repo ${{ github.repository }}; }
           RUNURL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-          export TF_VAR_tenancy_ocid=$(printf '%s' "$TF_VAR_tenancy_ocid" | tr -d ' \r\n')
-          export TF_VAR_user_ocid=$(printf '%s' "$TF_VAR_user_ocid" | tr -d ' \r\n')
-          export TF_VAR_fingerprint=$(printf '%s' "$TF_VAR_fingerprint" | tr -d ' \r\n')
+          RAW_FP=${#TF_VAR_fingerprint}
+          export TF_VAR_tenancy_ocid=$(printf '%s' "$TF_VAR_tenancy_ocid" | tr -cd 'A-Za-z0-9._-')
+          export TF_VAR_user_ocid=$(printf '%s' "$TF_VAR_user_ocid" | tr -cd 'A-Za-z0-9._-')
+          export TF_VAR_fingerprint=$(printf '%s' "$TF_VAR_fingerprint" | tr -cd '0-9A-Fa-f:' | tr 'A-F' 'a-f')
+          export TF_VAR_private_key=$(printf '%s' "$TF_VAR_private_key" | tr -d '\r')
+          echo "fingerprint length raw=$RAW_FP clean=${#TF_VAR_fingerprint} (should be 47)"
+          if [ ${#TF_VAR_fingerprint} -ne 47 ]; then
+            tg "⛔ OCI_FINGERPRINT looks wrong (length ${#TF_VAR_fingerprint}, expected 47). Re-paste it from Oracle."
+            exit 1
+          fi
 
           if [ "$(date +%s)" -lt "$UNTIL" ]; then
             echo "cooling down until $UNTIL"; exit 0
