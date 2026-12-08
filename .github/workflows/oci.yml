@@ -113,7 +113,7 @@ jobs:
           Oracle 2 OCPU / 12 GB created
           IP: $IP
           Capacity fails before: $CAP
-          Time: $(date -u '+%Y-%m-%d %H:%M:%S') UTC
+          Time: $(TZ='Asia/Kolkata' date '+%Y-%m-%d %I:%M:%S %p') IST
           $RUNURL"
               stop_all
               exit 0
@@ -153,7 +153,7 @@ jobs:
           Capacity fails: $CAP
           Detail: ${ERRLINE:-none}
           Action: $ACTION
-          Time: $(date -u '+%Y-%m-%d %H:%M:%S') UTC
+          Time: $(TZ='Asia/Kolkata' date '+%Y-%m-%d %I:%M:%S %p') IST
           $RUNURL"
 
             save
