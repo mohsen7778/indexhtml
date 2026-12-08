@@ -45,9 +45,14 @@ jobs:
           TRIES=${TRIES:-0}; CAP=${CAP:-0}; RATE=${RATE:-0}
           AUTHERR=${AUTHERR:-0}; NF=${NF:-0}; OTHER=${OTHER:-0}
           CONSEC=${CONSEC:-0}; UNTIL=${UNTIL:-0}; COOL=${COOL:-900}
-          MSG_ID=${MSG_ID:-}
+          MSG_ID=${MSG_ID:-}; DONE=${DONE:-0}
 
-          save() { printf 'TRIES=%s\nCAP=%s\nRATE=%s\nAUTHERR=%s\nNF=%s\nOTHER=%s\nCONSEC=%s\nUNTIL=%s\nCOOL=%s\nMSG_ID=%s\n' "$TRIES" "$CAP" "$RATE" "$AUTHERR" "$NF" "$OTHER" "$CONSEC" "$UNTIL" "$COOL" "$MSG_ID" > stats.env; }
+          if [ "$DONE" = "1" ]; then
+            echo "Instance already created (DONE=1), skipping."
+            exit 0
+          fi
+
+          save() { printf 'TRIES=%s\nCAP=%s\nRATE=%s\nAUTHERR=%s\nNF=%s\nOTHER=%s\nCONSEC=%s\nUNTIL=%s\nCOOL=%s\nMSG_ID=%s\nDONE=%s\n' "$TRIES" "$CAP" "$RATE" "$AUTHERR" "$NF" "$OTHER" "$CONSEC" "$UNTIL" "$COOL" "$MSG_ID" "$DONE" > stats.env; }
           tg() {
             local RESP=""
             if [ -n "$MSG_ID" ]; then
@@ -102,6 +107,7 @@ jobs:
 
             if [ $RC -eq 0 ]; then
               IP=$(terraform output -raw ip)
+              DONE=1
               save
               tg "✅ SUCCESS on retry #$TRIES
           Oracle 2 OCPU / 12 GB created
