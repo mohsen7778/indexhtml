@@ -56,10 +56,10 @@ jobs:
           tg() {
             local RESP=""
             if [ -n "$MSG_ID" ]; then
-              RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/editMessageText" -d chat_id="${TG_CHAT}" -d message_id="${MSG_ID}" --data-urlencode text="$1")
+              RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/editMessageText" -d chat_id="${TG_CHAT}" -d message_id="${MSG_ID}" -d disable_web_page_preview=true --data-urlencode text="$1")
               echo "$RESP" | grep -qE '"ok":true|message is not modified' && return 0
             fi
-            RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" -d chat_id="${TG_CHAT}" --data-urlencode text="$1")
+            RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" -d chat_id="${TG_CHAT}" -d disable_web_page_preview=true --data-urlencode text="$1")
             NEW_ID=$(echo "$RESP" | grep -oE '"message_id":[0-9]+' | head -n1 | cut -d: -f2)
             if [ -n "$NEW_ID" ]; then
               MSG_ID="$NEW_ID"
