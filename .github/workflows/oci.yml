@@ -53,13 +53,14 @@ jobs:
           fi
 
           save() { printf 'TRIES=%s\nCAP=%s\nRATE=%s\nAUTHERR=%s\nNF=%s\nOTHER=%s\nCONSEC=%s\nUNTIL=%s\nCOOL=%s\nMSG_ID=%s\nDONE=%s\n' "$TRIES" "$CAP" "$RATE" "$AUTHERR" "$NF" "$OTHER" "$CONSEC" "$UNTIL" "$COOL" "$MSG_ID" "$DONE" > stats.env; }
+          esc() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
           tg() {
             local RESP=""
             if [ -n "$MSG_ID" ]; then
-              RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/editMessageText" -d chat_id="${TG_CHAT}" -d message_id="${MSG_ID}" -d disable_web_page_preview=true --data-urlencode text="$1")
+              RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/editMessageText" -d chat_id="${TG_CHAT}" -d message_id="${MSG_ID}" -d parse_mode=HTML -d disable_web_page_preview=true --data-urlencode text="$1")
               echo "$RESP" | grep -qE '"ok":true|message is not modified' && return 0
             fi
-            RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" -d chat_id="${TG_CHAT}" -d disable_web_page_preview=true --data-urlencode text="$1")
+            RESP=$(curl -s "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" -d chat_id="${TG_CHAT}" -d parse_mode=HTML -d disable_web_page_preview=true --data-urlencode text="$1")
             NEW_ID=$(echo "$RESP" | grep -oE '"message_id":[0-9]+' | head -n1 | cut -d: -f2)
             if [ -n "$NEW_ID" ]; then
               MSG_ID="$NEW_ID"
@@ -76,15 +77,23 @@ jobs:
           export TF_VAR_private_key=$(printf '%s' "$TF_VAR_private_key" | tr -d '\r')
           echo "fingerprint length raw=$RAW_FP clean=${#TF_VAR_fingerprint} (should be 47)"
           if [ ${#TF_VAR_fingerprint} -ne 47 ]; then
-            tg "⛔ OCI_FINGERPRINT looks wrong (length ${#TF_VAR_fingerprint}, expected 47). Re-paste it from Oracle."
+            tg "⛔ <b>OCI Config Error</b>
+          ━━━━━━━━━━━━━━━━━━━━
+          <b>Issue:</b> <code>OCI_FINGERPRINT</code> length is <code>${#TF_VAR_fingerprint}</code> (expected <code>47</code>)
+          <b>Action:</b> Re-paste the fingerprint from Oracle Console."
             exit 1
           fi
 
           printf '%s\n' "$TF_VAR_private_key" > /tmp/k.pem
           CALC=$(openssl rsa -in /tmp/k.pem -pubout -outform DER 2>/dev/null | openssl md5 -c | awk '{print $NF}')
           rm -f /tmp/k.pem
-          if [ -z "$CALC" ]; then KEYST="KEY UNREADABLE"; elif [ "$CALC" = "$TF_VAR_fingerprint" ]; then KEYST="key matches fingerprint"; else KEYST="KEY DOES NOT MATCH FINGERPRINT (key gives $CALC)"; fi
-          tg "🔎 Diagnostic: $KEYST | user ${TF_VAR_user_ocid:0:14} len ${#TF_VAR_user_ocid} | tenancy ${TF_VAR_tenancy_ocid:0:17} len ${#TF_VAR_tenancy_ocid}"
+          if [ -z "$CALC" ]; then KEYST="KEY UNREADABLE"; elif [ "$CALC" = "$TF_VAR_fingerprint" ]; then KEYST="Key matches fingerprint"; else KEYST="KEY DOES NOT MATCH FINGERPRINT (key gives $CALC)"; fi
+          tg "🔎 <b>OCI Diagnostic</b> • <code>$TF_VAR_region</code>
+          ━━━━━━━━━━━━━━━━━━━━
+          <b>Key Check:</b> $(esc "$KEYST")
+          <b>User OCID:</b> <code>${TF_VAR_user_ocid:0:14}...</code> (len ${#TF_VAR_user_ocid})
+          <b>Tenancy:</b> <code>${TF_VAR_tenancy_ocid:0:17}...</code> (len ${#TF_VAR_tenancy_ocid})
+          <b>Status:</b> Waiting on random start delay..."
 
           if [ "$(date +%s)" -lt "$UNTIL" ]; then
             echo "cooling down until $UNTIL"; exit 0
@@ -94,7 +103,12 @@ jobs:
 
           terraform init -no-color -input=false > init.txt 2>&1
           if [ $? -ne 0 ]; then
-            tg "⛔ terraform init failed: $(tail -n 3 init.txt | tr '\n' ' ')"
+            SAFE_INIT=$(esc "$(tail -n 3 init.txt | tr '\n' ' ')")
+            tg "⛔ <b>Terraform Init Failed</b> • <code>$TF_VAR_region</code>
+          ━━━━━━━━━━━━━━━━━━━━
+          <code>${SAFE_INIT:-unknown error}</code>
+
+          🔗 <b>Log:</b> <a href=\"$RUNURL\">View GitHub Run</a>"
             exit 1
           fi
 
@@ -109,12 +123,18 @@ jobs:
               IP=$(terraform output -raw ip)
               DONE=1
               save
-              tg "✅ SUCCESS on retry #$TRIES
-          Oracle 2 OCPU / 12 GB created
-          IP: $IP
-          Capacity fails before: $CAP
-          Time: $(TZ='Asia/Kolkata' date '+%Y-%m-%d %I:%M:%S %p') IST
-          $RUNURL"
+              tg "✅ <b>OCI INSTANCE CREATED</b>
+          ━━━━━━━━━━━━━━━━━━━━
+          <b>Spec:</b> 2 OCPU / 12 GB (ARM)
+          <b>Region:</b> <code>$TF_VAR_region</code>
+          <b>Public IP:</b> <code>$IP</code>
+
+          📊 <b>Run Stats</b>
+          • <b>Total Retries:</b> <code>$TRIES</code>
+          • <b>Capacity Fails:</b> <code>$CAP</code>
+
+          🕒 <b>Time:</b> $(TZ='Asia/Kolkata' date '+%d %b %Y, %I:%M:%S %p') IST
+          🔗 <b>Log:</b> <a href=\"$RUNURL\">View GitHub Run</a>"
               stop_all
               exit 0
             fi
@@ -147,14 +167,22 @@ jobs:
             if [ $CONSEC -ge 3 ]; then HALT=1; ACTION="3 auth/404 errors in a row, possible ban or revoked key, workflow DISABLED"; fi
 
             ERRS=$((RATE+AUTHERR+NF+OTHER))
-            tg "🔁 Retry number: $TRIES
-          Result: $KIND
-          Errors: $ERRS (rate-limit $RATE, auth $AUTHERR, 404/403 $NF, other $OTHER)
-          Capacity fails: $CAP
-          Detail: ${ERRLINE:-none}
-          Action: $ACTION
-          Time: $(TZ='Asia/Kolkata' date '+%Y-%m-%d %I:%M:%S %p') IST
-          $RUNURL"
+            SAFE_ERR=$(esc "${ERRLINE:-none}")
+            tg "🚀 <b>OCI Auto-Provisioner</b> • <code>$TF_VAR_region</code>
+          ━━━━━━━━━━━━━━━━━━━━
+          <b>Status:</b> $KIND
+          <b>Action:</b> $ACTION
+
+          📊 <b>Statistics</b>
+          • <b>Total Retries:</b> <code>$TRIES</code> (This run: <code>$i/$MAXTRY</code>)
+          • <b>Capacity Fails:</b> <code>$CAP</code>
+          • <b>Errors:</b> <code>$ERRS</code> (429: $RATE | Auth: $AUTHERR | 404: $NF | Other: $OTHER)
+
+          📝 <b>Last Detail</b>
+          <code>$SAFE_ERR</code>
+
+          🕒 <b>Updated:</b> $(TZ='Asia/Kolkata' date '+%d %b %Y, %I:%M:%S %p') IST
+          🔗 <b>Log:</b> <a href=\"$RUNURL\">View GitHub Run</a>"
 
             save
             if [ $HALT -eq 1 ]; then stop_all; exit 1; fi
