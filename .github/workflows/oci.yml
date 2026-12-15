@@ -36,8 +36,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: stats.env
-          key: stats-none
-          restore-keys: stats-
+          key: stats2-none
+          restore-keys: stats2-
       - name: Retry apply
         run: |
           set +e
@@ -195,4 +195,4 @@ jobs:
         if: always()
         with:
           path: stats.env
-          key: stats-${{ github.run_id }}
+          key: stats2-${{ github.run_id }}
