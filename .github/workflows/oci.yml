@@ -36,8 +36,10 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: stats.env
-          key: stats2-none
-          restore-keys: stats2-
+          key: stats3-none
+          restore-keys: |
+            stats3-
+            stats-
       - name: Retry apply
         run: |
           set +e
@@ -45,14 +47,19 @@ jobs:
           TRIES=${TRIES:-0}; CAP=${CAP:-0}; RATE=${RATE:-0}
           AUTHERR=${AUTHERR:-0}; NF=${NF:-0}; OTHER=${OTHER:-0}
           CONSEC=${CONSEC:-0}; UNTIL=${UNTIL:-0}; COOL=${COOL:-900}
-          MSG_ID=${MSG_ID:-}; DONE=${DONE:-0}
+          MSG_ID=${MSG_ID:-}; DONE=${DONE:-0}; MSG_VER=${MSG_VER:-0}
+
+          if [ "$MSG_VER" != "2" ]; then
+            MSG_ID=""
+            MSG_VER=2
+          fi
 
           if [ "$DONE" = "1" ]; then
             echo "Instance already created (DONE=1), skipping."
             exit 0
           fi
 
-          save() { printf 'TRIES=%s\nCAP=%s\nRATE=%s\nAUTHERR=%s\nNF=%s\nOTHER=%s\nCONSEC=%s\nUNTIL=%s\nCOOL=%s\nMSG_ID=%s\nDONE=%s\n' "$TRIES" "$CAP" "$RATE" "$AUTHERR" "$NF" "$OTHER" "$CONSEC" "$UNTIL" "$COOL" "$MSG_ID" "$DONE" > stats.env; }
+          save() { printf 'TRIES=%s\nCAP=%s\nRATE=%s\nAUTHERR=%s\nNF=%s\nOTHER=%s\nCONSEC=%s\nUNTIL=%s\nCOOL=%s\nMSG_ID=%s\nDONE=%s\nMSG_VER=%s\n' "$TRIES" "$CAP" "$RATE" "$AUTHERR" "$NF" "$OTHER" "$CONSEC" "$UNTIL" "$COOL" "$MSG_ID" "$DONE" "$MSG_VER" > stats.env; }
           esc() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
           tg() {
             local RESP=""
@@ -195,4 +202,4 @@ jobs:
         if: always()
         with:
           path: stats.env
-          key: stats2-${{ github.run_id }}
+          key: stats3-${{ github.run_id }}
