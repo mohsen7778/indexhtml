@@ -1,7 +1,7 @@
 name: oci-retry
 on:
   schedule:
-    - cron: "4,26,49 * * * *"
+    - cron: "7,29,51 * * * *"
   workflow_dispatch:
 permissions:
   actions: write
