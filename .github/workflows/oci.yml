@@ -107,7 +107,7 @@ jobs:
             echo "cooling down until $UNTIL"; exit 0
           fi
 
-          D=$((RANDOM % 300)); echo "random start delay ${D}s"; sleep $D
+          D=$((15 + RANDOM % 31)); echo "random start delay ${D}s"; sleep $D
 
           terraform init -no-color -input=false > init.txt 2>&1
           if [ $? -ne 0 ]; then
@@ -120,9 +120,9 @@ jobs:
             exit 1
           fi
 
-          MAXTRY=$((2 + RANDOM % 3))
+          MAXTRY=8
           for i in $(seq 1 $MAXTRY); do
-            PAUSE=$((150 + RANDOM % 151))
+            PAUSE=$((115 + RANDOM % 26))
             TRIES=$((TRIES+1))
             terraform apply -auto-approve -no-color -input=false > out.txt 2>&1
             RC=$?
